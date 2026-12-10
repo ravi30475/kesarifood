@@ -1,0 +1,21 @@
+[Unit]
+Description=Kesari Maintenance Dashboard
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=kesari-dashboard
+Group=kesari-dashboard
+WorkingDirectory=/opt/kesari-maintenance-dashboard
+ExecStart=/opt/kesari-maintenance-dashboard/.venv/bin/gunicorn --workers 1 --bind 10.8.0.1:5050 app:app
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/kesari-maintenance-dashboard
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>{{ "Edit" if item else "Add" }} Maintenance Entry</h1>
+<form class="panel formgrid" method="post">
+  {% set labels={
+    "equipment":"Machine / Equipment (e.g. GENERATOR 1, RO 2, COMPRESSOR 1, UPS 2, VCB 1)",
+    "part_name":"Parts name",
+    "quantity":"Quantity",
+    "set_name":"Set / Unit (e.g. DG 1, R.O. 2, COMPR 1)",
+    "last_service":"Last service (DD-MM-YYYY)",
+    "amc_till":"AMC till (DD-MM-YYYY)",
+    "next_service":"Next service (DD-MM-YYYY or hours)",
+    "status":"Status",
+    "service":"Service details",
+    "parts_changed":"Any part changed / new part installed",
+    "material_cost":"Cost of material (₹)",
+    "service_cost":"Service cost (₹)"
+  } %}
+  {% for f in fields %}
+  <label>{{ labels[f] }}
+    {% if f == "equipment" %}
+      <input name="equipment" list="machine_list" value="{{ item[f] if item else '' }}" placeholder="Select or type machine name" required>
+      <datalist id="machine_list">
+        {% for opt in machine_options %}
+          <option value="{{ opt }}">
+        {% endfor %}
+      </datalist>
+    {% elif f in ["service", "parts_changed"] %}
+      <textarea name="{{ f }}">{{ item[f] if item else "" }}</textarea>
+    {% else %}
+      <input name="{{ f }}" value="{{ item[f] if item else '' }}" {% if f in ["material_cost", "service_cost"] %}type="number" step="0.01"{% else %}type="text"{% endif %}>
+    {% endif %}
+  </label>
+  {% endfor %}
+  <div class="full">
+    <button class="btn" type="submit">Save Entry</button>
+    <a class="cancel" href="/">Cancel</a>
+  </div>
+</form>
+{% endblock %}

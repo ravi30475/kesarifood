@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>Email Machine-Wise PDF Report</h1>
+<p class="hint">Enter your organization's SMTP details. For Gmail, use an App Password (not your normal account password).</p>
+<form class="panel formgrid" method="post">
+  <label>SMTP server<input name="smtp_host" placeholder="smtp.gmail.com" required></label>
+  <label>SMTP port<input name="smtp_port" value="587" required></label>
+  <label>Sender email<input name="sender" type="email" placeholder="your email"></label>
+  <label>SMTP username<input name="smtp_user" type="email" required></label>
+  <label>SMTP / App password<input name="smtp_password" type="password" required></label>
+  <label>Recipient email<input name="recipient" type="email" required></label>
+  <div class="full">
+    <button class="btn" type="submit">Send PDF Report</button>
+    <a class="cancel" href="/">Cancel</a>
+  </div>
+</form>
+{% endblock %}

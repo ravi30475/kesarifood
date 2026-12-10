@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Kesari Maintenance Dashboard</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header>
+  <div>
+    <b>KESARI FOOD PRODUCT</b>
+    <small>Machine-Wise Utility Maintenance Dashboard</small>
+  </div>
+  {% if session.get('role') == 'admin' %}
+    <nav>
+      <a href="/">Dashboard</a>
+      <a href="/add">+ Add Entry</a>
+      <a href="/report.pdf">PDF Report</a>
+      <a href="/export.xlsx">Excel Export</a>
+      <a href="/email">Email Report</a>
+      <form method="post" action="{{ url_for('logout') }}">
+        <button class="nav-button" type="submit">Logout ({{ session.get('username') }})</button>
+      </form>
+    </nav>
+  {% endif %}
+</header>
+<main>
+  {% with messages=get_flashed_messages() %}
+    {% if messages %}
+      <div class="flash">{% for m in messages %}{{ m }}{% endfor %}</div>
+    {% endif %}
+  {% endwith %}
+  {% block body %}{% endblock %}
+</main>
+<footer>Local application · Data stays on this computer</footer>
+</body>
+</html>

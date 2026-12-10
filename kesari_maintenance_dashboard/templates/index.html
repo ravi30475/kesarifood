@@ -1,0 +1,232 @@
+{% extends "base.html" %}
+{% block body %}
+<div class="top">
+  <div>
+    <h1>Machine-Wise Maintenance Dashboard</h1>
+    <p>CLICK ANY MACHINE CARD FOR DETAIL.</p>
+  </div>
+  <a class="btn" href="/add">+ New Maintenance Entry</a>
+</div>
+
+<!-- COST PERIOD FILTER BAR (MONTHLY / YEARLY / TOTAL) -->
+<div class="filter-bar">
+  <div class="period-tabs">
+    <span class="filter-label">Cost View:</span>
+    <a class="p-tab {% if period == 'monthly' %}active{% endif %}" href="{{ url_for('index', period='monthly', machine=selected_machine, q=q, month='', year='') }}">Monthly</a>
+    <a class="p-tab {% if period == 'yearly' %}active{% endif %}" href="{{ url_for('index', period='yearly', machine=selected_machine, q=q, month='', year='') }}">Yearly</a>
+    <a class="p-tab {% if period == 'total' %}active{% endif %}" href="{{ url_for('index', period='total', machine=selected_machine, q=q) }}">Total (All-Time)</a>
+  </div>
+
+  <form class="search-inline" method="get" action="{{ url_for('index') }}">
+    <input type="hidden" name="period" value="{{ period }}">
+    {% if selected_machine %}<input type="hidden" name="machine" value="{{ selected_machine }}">{% endif %}
+    <input name="q" value="{{ q }}" placeholder="Search machine, part, set...">
+    <select name="month" aria-label="Month">
+      <option value="">All Months</option>
+      <option value="1" {% if selected_month == 1 %}selected{% endif %}>January</option>
+      <option value="2" {% if selected_month == 2 %}selected{% endif %}>February</option>
+      <option value="3" {% if selected_month == 3 %}selected{% endif %}>March</option>
+      <option value="4" {% if selected_month == 4 %}selected{% endif %}>April</option>
+      <option value="5" {% if selected_month == 5 %}selected{% endif %}>May</option>
+      <option value="6" {% if selected_month == 6 %}selected{% endif %}>June</option>
+      <option value="7" {% if selected_month == 7 %}selected{% endif %}>July</option>
+      <option value="8" {% if selected_month == 8 %}selected{% endif %}>August</option>
+      <option value="9" {% if selected_month == 9 %}selected{% endif %}>September</option>
+      <option value="10" {% if selected_month == 10 %}selected{% endif %}>October</option>
+      <option value="11" {% if selected_month == 11 %}selected{% endif %}>November</option>
+      <option value="12" {% if selected_month == 12 %}selected{% endif %}>December</option>
+    </select>
+    <select name="year" aria-label="Year">
+      <option value="">All Years</option>
+      {% for y in available_years %}
+      <option value="{{ y }}" {% if selected_year == y %}selected{% endif %}>{{ y }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit">Search</button>
+    {% if q or selected_machine or period != 'total' or selected_month or selected_year %}<a href="/">Reset</a>{% endif %}
+  </form>
+</div>
+
+<!-- TOP KPI + MTBF / MTTR / PARTS BY CARDS -->
+<section class="stats-grid">
+  <div class="kpi-card">
+    <span>Active Period</span>
+    <strong>{{ period_label }}</strong>
+    <small>{{ totals.count }} records in view</small>
+  </div>
+  <div class="kpi-card">
+    <span>Material Cost</span>
+    <strong>₹{{ "{:,.2f}".format(totals.material) }}</strong>
+    <small>Spare parts & consumables</small>
+  </div>
+  <div class="kpi-card">
+    <span>Service Cost</span>
+    <strong>₹{{ "{:,.2f}".format(totals.service) }}</strong>
+    <small>AMC & technician charges</small>
+  </div>
+  <div class="kpi-card kpi-highlight">
+    <span>Total Cost ({{ period|capitalize }})</span>
+    <strong>₹{{ "{:,.2f}".format(totals.total) }}</strong>
+    <small>Material + Service</small>
+  </div>
+  <div class="kpi-card kpi-parts">
+    <span>Parts By (Replaced / Bought)</span>
+    <strong>{{ overall_rel.parts_by_count }} Items ({{ overall_rel.parts_by_qty }} Qty)</strong>
+    <small>Tracked across selected machines</small>
+  </div>
+</section>
+
+<!-- MACHINE CARDS GRID (CLICK TO EXPAND / VIEW DATA) -->
+<div class="section-head">
+  <h2>Machines ({{ machines|length }}) — Click any machine card to open details</h2>
+  <div class="card-controls">
+    <button type="button" class="btn-outline" onclick="toggleAllMachines(true)">Expand All</button>
+    <button type="button" class="btn-outline" onclick="toggleAllMachines(false)">Collapse All</button>
+  </div>
+</div>
+
+<div class="machine-cards-grid">
+  {% for m in machines %}
+  <div class="m-card {% if selected_machine == m.machine or machines|length == 1 %}open{% endif %}" id="mcard-{{ loop.index }}">
+    <!-- CLICKABLE SUMMARY HEADER -->
+    <div class="m-card-header" onclick="toggleMachineCard('mcard-{{ loop.index }}')">
+      <div class="m-card-left">
+        <div class="m-title-row">
+          <span class="chevron">▶</span>
+          <h3>{{ m.machine }}</h3>
+          <span class="m-count">{{ m.count }} Parts</span>
+          {% if m.overdue > 0 %}<span class="badge-alert red">{{ m.overdue }} Overdue</span>{% endif %}
+          {% if m.due_soon > 0 %}<span class="badge-alert amber">{{ m.due_soon }} Due Soon</span>{% endif %}
+        </div>
+        <div class="m-metrics-row">
+          <span><strong>MTBF:</strong> {{ m.reliability.mtbf }}</span>
+          <span><strong>MTTR:</strong> {{ m.reliability.mttr }}</span>
+          <span><strong>Parts By:</strong> {{ m.reliability.parts_by_count }} items</span>
+        </div>
+      </div>
+
+      <div class="m-card-right">
+        <div class="m-cost-box">
+          <small>{{ period|capitalize }} Cost</small>
+          <strong>₹{{ "{:,.2f}".format(m.total_cost) }}</strong>
+          <span>Mat: ₹{{ "{:,.0f}".format(m.material_cost) }} | Svc: ₹{{ "{:,.0f}".format(m.service_cost) }}</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- COLLAPSIBLE MACHINE DETAILS BODY (HIDDEN BY DEFAULT UNTIL CLICKED) -->
+    <div class="m-card-body">
+      <!-- MINI RELIABILITY + PARTS BY STRIP INSIDE MACHINE -->
+      <div class="m-subcards">
+        <div class="sub-box">
+          <small>MTBF</small>
+          <b>{{ m.reliability.mtbf }}</b>
+        </div>
+        <div class="sub-box">
+          <small>MTTR</small>
+          <b>{{ m.reliability.mttr }}</b>
+        </div>
+        <div class="sub-box">
+          <small>Parts By (Changed / Purchased)</small>
+          <b>{{ m.reliability.parts_by_count }} Items ({{ m.reliability.parts_by_qty }} Qty)</b>
+        </div>
+        <div class="sub-box">
+          <small>Material vs Service</small>
+          <b>₹{{ "{:,.0f}".format(m.material_cost) }} / ₹{{ "{:,.0f}".format(m.service_cost) }}</b>
+        </div>
+      </div>
+
+      {% if m.reliability.parts_by_list %}
+      <div class="parts-by-strip">
+        <strong>Parts By Summary:</strong>
+        {% for pb in m.reliability.parts_by_list %}
+          <span class="pb-chip">{{ pb.part }} ({{ pb.changed }} · Qty: {{ pb.qty }}{% if pb.cost > 0 %} · ₹{{ "{:,.0f}".format(pb.cost) }}{% endif %})</span>
+        {% endfor %}
+      </div>
+      {% endif %}
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Part Name</th>
+              <th>Qty</th>
+              <th>Set / Unit</th>
+              <th>Last Service</th>
+              <th>AMC Till</th>
+              <th>Next Service</th>
+              <th>Status</th>
+              <th>Service</th>
+              <th>Parts Changed</th>
+              <th>Material</th>
+              <th>Service Cost</th>
+              <th>Total</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in m['records'] %}
+            <tr>
+              <td>{{ loop.index }}</td>
+              <td><strong>{{ r.part_name }}</strong></td>
+              <td>{{ r.quantity }}</td>
+              <td>{{ r.set_name }}</td>
+              <td>{{ r.last_service }}</td>
+              <td>{{ r.amc_till }}</td>
+              <td>{{ r.next_service }}</td>
+              <td>
+                <span class="pill {% if r.computed_status == 'Overdue' %}pill-red{% elif r.computed_status == 'Due soon' %}pill-amber{% elif r.computed_status == 'OK' %}pill-green{% endif %}">
+                  {{ r.computed_status }}
+                </span>
+              </td>
+              <td>{{ r.service }}</td>
+              <td>{{ r.parts_changed }}</td>
+              <td>₹{{ "{:,.0f}".format(r.material_cost or 0) }}</td>
+              <td>₹{{ "{:,.0f}".format(r.service_cost or 0) }}</td>
+              <td><strong>₹{{ "{:,.0f}".format(r.total_cost) }}</strong></td>
+              <td class="actions">
+                <a href="/edit/{{ r.id }}">Edit</a>
+                <form method="post" action="/delete/{{ r.id }}" onsubmit="return confirm('Delete this record?')">
+                  <button class="link danger" type="submit">Delete</button>
+                </form>
+              </td>
+            </tr>
+            {% else %}
+            <tr>
+              <td colspan="14" style="text-align:center; color:#667085; padding:16px;">
+                Is period ({{ period_label }}) mein is machine ka koi record nahi hai. "Total (All-Time)" par click karke sab records dekhein.
+              </td>
+            </tr>
+            {% endfor %}
+            <tr class="subtotal-row">
+              <td colspan="10">Subtotal — {{ m.machine }} ({{ period|capitalize }})</td>
+              <td>₹{{ "{:,.0f}".format(m.material_cost) }}</td>
+              <td>₹{{ "{:,.0f}".format(m.service_cost) }}</td>
+              <td colspan="2">₹{{ "{:,.0f}".format(m.total_cost) }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  {% else %}
+  <div class="panel">No maintenance records found.</div>
+  {% endfor %}
+</div>
+
+<script>
+function toggleMachineCard(cardId) {
+  const el = document.getElementById(cardId);
+  if (el) {
+    el.classList.toggle('open');
+  }
+}
+function toggleAllMachines(openState) {
+  document.querySelectorAll('.m-card').forEach(card => {
+    if (openState) card.classList.add('open');
+    else card.classList.remove('open');
+  });
+}
+</script>
+{% endblock %}
